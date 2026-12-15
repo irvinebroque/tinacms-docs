@@ -1,6 +1,6 @@
 ---
 title: Deploying to Cloudflare Workers
-last_edited: '2026-12-06T00:00:00.000Z'
+last_edited: '2026-12-15T00:00:00.000Z'
 next: content/docs/tinacloud/deployment-options/cloudflare-pages.mdx
 previous: content/docs/tinacloud/deployment-options/github-pages.mdx
 ---
@@ -11,7 +11,7 @@ previous: content/docs/tinacloud/deployment-options/github-pages.mdx
 
 When your site builds to static files, `tinacms build` generates the visual editor at `/admin/index.html` alongside your site output (for example `./out` or `./dist`). Workers serves `/`, redirects `/admin` to `/admin/`, and serves all static assets directly from the edge.
 
-Make sure your `package.json` runs `tinacms build` before your framework build and sets `"type": "module"` (required for `cf` configuration):
+Make sure your `package.json` runs `tinacms build` before your framework build as in this example:
 
 ```json
 {
@@ -26,38 +26,27 @@ Make sure your `package.json` runs `tinacms build` before your framework build a
 
 ### Deploy with the `cf` CLI
 
-1. Install the [`cf` CLI](https://developers.cloudflare.com/cf/) globally (or run commands with `npx cf`):
+1. With a current Node.js LTS release, install the latest [`cf` CLI](https://developers.cloudflare.com/cf/get-started/) globally (or use `npx cf@latest` for a one-off command):
 
 ```sh
-npm install --global cf
+npm install --global cf@latest
 ```
 
-2. Build TinaCMS and your static site, then run `cf init .` so `cf` detects your built output directory (such as `./out` or `./dist`) and generates [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/) along with `dev` and `deploy` scripts:
+2. Build TinaCMS and your static site, sign in, then deploy the built directory directly. Use `./dist` instead of `./out` if that’s where your framework writes the files.
 
 ```sh
 pnpm run build
-cf init .
-```
-
-Add `.cloudflare/` to your `.gitignore` so local build output and generated types are not committed.
-
-3. Preview locally with `cf dev` (checking `/` and `/admin/`), then sign in and deploy:
-
-```sh
-cf dev
 cf auth login
-cf deploy
-```
-
-You can also deploy a built static output directory directly without running a build step:
-
-```sh
 cf deploy ./out
 ```
 
+3. Check `/` and `/admin/` on the deployed site. The directory form skips the build and deploys **only static files**. Do not use it for SSR.
+
+For project setup, `cf init .` detects supported frameworks and can generate [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/). Review the detected framework and output directory, keep `tinacms build` in your build script, and add `.cloudflare/` to `.gitignore`. If the project is configured for local development, preview it with `cf dev`.
+
 ### Custom 404 pages and asset routing
 
-By default, Workers returns an empty 404 response for unmatched routes. To serve a generated `404.html` page (or `"single-page-application"` for client-routed SPAs), add `assets.notFoundHandling` in `cloudflare.config.ts`:
+To serve a generated `404.html` for unmatched routes, set `assets.notFoundHandling` in `cloudflare.config.ts` to `"404-page"` (or `"single-page-application"` for client-routed SPAs). If creating the file manually, install `cf` in your project with `pnpm add -D cf@latest`:
 
 ```ts
 import { defineConfig } from "cf/config";
@@ -83,11 +72,11 @@ To rebuild automatically whenever editors save content to Git, connect your repo
 In the Cloudflare dashboard, go to **Workers & Pages** | **Create application** | **Import a repository**, connect GitHub, and pick your repo. Set:
 
 * **Build command:** `pnpm run build`
-* **Deploy command:** `npx cf deploy ./out` (or `npx cf deploy` if you ran `cf init .` and committed the generated config)
+* **Deploy command:** `npx cf@latest deploy ./out` (replace `./out` with your build output directory)
 
 Add your build-time TinaCloud credentials under **Settings** | **Build** | **Variables and Secrets** (for example `NEXT_PUBLIC_TINA_CLIENT_ID` and `TINA_TOKEN`).
 
-For external CI pipelines such as GitHub Actions, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and run `pnpm run build` followed by `npx cf deploy ./out` (or `npx cf build` and `npx cf deploy --prebuilt --mode production`). See [Use `cf` in CI](https://developers.cloudflare.com/cf/ci/).
+For external CI pipelines such as GitHub Actions, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` and run the same commands. If `cf` is a project dependency, use `npx cf deploy ./out` to run the installed version. See [Use `cf` in CI](https://developers.cloudflare.com/cf/ci/).
 
 ## Next.js (SSR and full-stack)
 
@@ -104,12 +93,12 @@ npx vinext init
 
 `vinext init` is non-destructive and adds `dev:vinext` and `build:vinext` scripts alongside your existing Next.js setup.
 
-2. Update your `build:vinext` script in `package.json` so `tinacms build` runs before `vinext build`:
+2. Update your `build:vinext` script in `package.json` so `tinacms build` runs before `vite build`:
 
 ```json
 {
   "scripts": {
-    "build:vinext": "tinacms build && vinext build"
+    "build:vinext": "tinacms build && vite build"
   }
 }
 ```
@@ -118,6 +107,7 @@ npx vinext init
 
 ```sh
 pnpm run build:vinext
+npx cf auth login
 npx @vinext/cloudflare deploy
 ```
 
@@ -139,37 +129,31 @@ Static Astro sites can follow the static sites workflow above (`tinacms build &&
 
 ### Configure for Cloudflare
 
-* Add the Cloudflare adapter with `npx astro add cloudflare`. It installs `@astrojs/cloudflare` and sets `adapter: cloudflare()` in `astro.config.mjs`.
-* Run `cf init .` to generate `cloudflare.config.ts`, then add `compatibilityFlags: ["nodejs_compat"]`, which the visual-editing route needs for `node:async_hooks`:
+For Astro 7 or later, run `cf init .` to install the Cloudflare adapter and generate `cloudflare.config.ts`. Keep the generated entrypoint, bindings, and flags. Add `nodejs_compat` to `worker.compatibilityFlags` for the visual-editing route’s use of `node:async_hooks`:
 
 ```ts
-import { defineConfig } from "cf/config";
-
-export default defineConfig({
-  worker: {
-    name: "your-worker-name",
-    compatibilityDate: "2026-11-27",
-    compatibilityFlags: ["nodejs_compat"],
-  },
-});
+// Inside worker in cloudflare.config.ts
+compatibilityFlags: ["global_fetch_strictly_public", "nodejs_compat"],
 ```
 
-> **Using the [tina-astro-starter](https://github.com/tinacms/tina-astro-starter)?** Its `astro.config.mjs` already selects `@astrojs/cloudflare` when `WORKERS_CI` is set, and the repo ships preconfigured for Workers. On your local machine (where no CI variable is set), force the Cloudflare adapter with `DEPLOY_ADAPTER=cloudflare pnpm run build`. If a starter already includes a `wrangler.jsonc`, keep using its existing deploy script or convert it with `cf migrate`.
+> **Using the [tina-astro-starter](https://github.com/tinacms/tina-astro-starter)?** Its Astro 6 setup uses `wrangler.jsonc`, not `cf` project commands. In Workers Builds, use `pnpm run build` and `npx wrangler deploy`; the adapter is selected when `WORKERS_CI` is set. Locally, run `DEPLOY_ADAPTER=cloudflare pnpm run build` before `npx wrangler deploy`.
 
 ### Deploy with Workers Builds or the CLI
 
 In the Cloudflare dashboard, go to **Workers & Pages** | **Create application** | **Import a repository**, connect GitHub, and pick your repo. Set:
 
-* **Build command:** `pnpm run build`
-* **Deploy command:** `npx cf deploy` (or the starter's configured deploy command if it uses `wrangler.jsonc`)
+* **Build command:** `pnpm exec tinacms build && npx cf build`
+* **Deploy command:** `npx cf deploy --prebuilt`
 
 There is no build-output directory field to set in the dashboard for an adapter-built Worker, and Cloudflare authenticates the deploy for you.
 
-To deploy from your own machine, put your TinaCloud credentials in a local `.env`, then build and deploy:
+For a `cf` project, add your TinaCloud credentials to a local `.env`, then run TinaCMS before the framework build. `cf build` runs Astro directly, not your `package.json` build script:
 
 ```sh
-pnpm run build
-cf deploy
+pnpm exec tinacms build
+cf build
+cf auth login
+cf deploy --prebuilt
 ```
 
 ### Astro environment variables
@@ -180,37 +164,16 @@ cf deploy
 * `TINA_TOKEN` is a content token.
 * `SITE_URL` is your production URL, e.g. `https://your-worker.your-account.workers.dev`. Workers injects no deploy URL, so without it your sitemap, RSS, and OpenGraph tags fall back to `localhost`.
 
-These are build-time only. `tinacms build` bakes the client ID and token into the generated client, so there is nothing to add again as a runtime variable.
+Keep `TINA_TOKEN` private. If your server routes need it at request time, also set it as a Worker secret.
 
-### Pin the SESSION KV namespace
+### Optional: bind an existing SESSION KV namespace
 
-The `@astrojs/cloudflare` adapter adds a `SESSION` KV binding (Astro's session store) even when your site does not use sessions. Your first deploy creates the namespace automatically, but Cloudflare does not write its ID back to your repo, so the next git-based deploy tries to create it again and fails:
+The `@astrojs/cloudflare` adapter uses `SESSION` for session storage by default. `cf deploy` can provision the KV namespace on first deploy and reuse it on later deployments.
 
-```text
-✘ a namespace with this account ID and title already exists [code: 10014]
-```
-
-Editor saves trigger a redeploy, so you would hit this on your second save. Create the namespace once with `cf`:
-
-```sh
-cf kv namespaces create --title SESSION
-```
-
-Or copy the ID your first deploy already created from **Workers & Pages** | **KV**. Then pin the ID in `cloudflare.config.ts` so every deploy reuses it:
+To use a specific namespace, copy its ID from **Workers KV** or create one with `cf kv namespaces create --title SESSION`. Add the following entry to the existing `worker.env` in `cloudflare.config.ts`, keeping `ASSETS` and your other bindings. Import `bindings` from `cf/config` if needed.
 
 ```ts
-import { bindings, defineConfig } from "cf/config";
-
-export default defineConfig({
-  worker: {
-    name: "your-worker-name",
-    compatibilityDate: "2026-11-27",
-    compatibilityFlags: ["nodejs_compat"],
-    env: {
-      SESSION: bindings.kv({ id: "<your-namespace-id>" }),
-    },
-  },
-});
+SESSION: bindings.kv({ id: "<your-namespace-id>" }),
 ```
 
 ### Check visual editing
