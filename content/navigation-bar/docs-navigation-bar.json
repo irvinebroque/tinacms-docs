@@ -614,13 +614,13 @@
                   "_template": "item"
                 },
                 {
-                  "slug": "content/docs/tinacloud/deployment-options/cloudflare-pages.mdx",
-                  "title": "Cloudflare Pages",
+                  "slug": "content/docs/tinacloud/deployment-options/cloudflare-workers.mdx",
+                  "title": "Cloudflare Workers",
                   "_template": "item"
                 },
                 {
-                  "slug": "content/docs/tinacloud/deployment-options/cloudflare-workers.mdx",
-                  "title": "Cloudflare Workers ",
+                  "slug": "content/docs/tinacloud/deployment-options/cloudflare-pages.mdx",
+                  "title": "Cloudflare Pages",
                   "_template": "item"
                 },
                 {
