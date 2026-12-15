@@ -42,7 +42,7 @@ cf deploy ./out
 
 3. Check `/` and `/admin/` on the deployed site. The directory form skips the build and deploys **only static files**. Do not use it for SSR.
 
-For project setup, `cf init .` detects supported frameworks and can generate [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/). Review the detected framework and output directory, keep `tinacms build` in your build script, and add `.cloudflare/` to `.gitignore`. If the project is configured for local development, preview it with `cf dev`.
+For project setup, `cf init .` detects supported frameworks and can generate [`cloudflare.config.ts`](https://developers.cloudflare.com/cf/projects/cloudflare-config/). Review the detected framework and output directory, keep `tinacms build` in your build script, and add `.cloudflare/` to `.gitignore`. For a static export, use your framework’s local preview command or run `cf previews deploy ./out` for a hosted preview. Keep passing the output directory to `cf deploy` even after setup.
 
 ### Custom 404 pages and asset routing
 
